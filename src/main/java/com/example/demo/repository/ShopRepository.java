@@ -38,7 +38,8 @@ public class ShopRepository {
     public long insert(String sql,Object... args) {
         var key=new GeneratedKeyHolder();
         jdbc.update(c->{
-            var statement=c.prepareStatement(sql,Statement.RETURN_GENERATED_KEYS);
+            // PostgreSQL otherwise returns the entire inserted row as generated keys.
+            var statement=c.prepareStatement(sql,new String[]{"id"});
             for(int i=0;i<args.length;i++) statement.setObject(i+1,args[i]);
             return statement;
         },key);
