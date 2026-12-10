@@ -12,6 +12,10 @@ public class WebCartController {
     private final CartService carts;
     public WebCartController(CartService carts) { this.carts=carts; }
     @GetMapping("/cart") public String cart(Model model) { model.addAttribute("cart",carts.get()); return "cart"; }
+    @GetMapping("/cart/add") public String addLink(RedirectAttributes flash) {
+        flash.addFlashAttribute("infoMessage","Hãy chọn sản phẩm rồi bấm Thêm vào giỏ để thêm hàng.");
+        return "redirect:/cart";
+    }
     @PostMapping("/cart/add") public String add(@RequestParam long productId,@RequestParam(defaultValue="1") int quantity,RedirectAttributes flash) {
         try { carts.put(productId,quantity,true); flash.addFlashAttribute("successMessage","Đã thêm sản phẩm vào giỏ hàng."); }
         catch(ApiException e) { if(e.getStatus()==401) throw e; flash.addFlashAttribute("errorMessage",e.getMessage()); }

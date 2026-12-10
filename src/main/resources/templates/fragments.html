@@ -91,6 +91,8 @@
   </th:block>
 </nav>
 <div th:fragment="alerts" class="alerts" aria-live="polite">
+  <div th:if="${infoMessage}" class="alert success" role="status" th:text="${infoMessage}">
+</div>
   <div th:if="${successMessage}" class="alert success" role="status" th:text="${successMessage}">
 </div>
   <div th:if="${errorMessage}" class="alert danger" role="alert" th:text="${errorMessage}">
