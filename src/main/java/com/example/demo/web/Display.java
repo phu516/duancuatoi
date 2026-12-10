@@ -18,6 +18,8 @@ public class Display {
     }
     public String image(Object value) {
         if(value instanceof String s && s.matches("(?i)^https?://[^\\s]+$")) return s;
+        if(value instanceof String s && s.startsWith("/") && !s.startsWith("//") && !s.contains("..")
+                && s.matches("^/[A-Za-z0-9/_\\-.]+$")) return s;
         return "/images/placeholder.svg";
     }
     public String label(Object value) {
