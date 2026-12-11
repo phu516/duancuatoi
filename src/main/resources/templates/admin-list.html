@@ -34,7 +34,7 @@
       <label th:if="${section == 'users'}">Vai trò
         <select name="role"><option value="">Tất cả vai trò</option><option value="customer" th:selected="${query['role'] == 'customer'}">Khách hàng</option><option value="staff" th:selected="${query['role'] == 'staff'}">Nhân viên</option><option value="admin" th:selected="${query['role'] == 'admin'}">Quản trị viên</option></select></label>
       <label th:if="${section == 'users' or section == 'products'}">Trạng thái
-        <select name="is_active"><option value="">Tất cả</option><option value="true" th:selected="${query['is_active'] == 'true'}">Hoạt động</option><option value="false" th:selected="${query['is_active'] == 'false'}">Đã khóa / ngừng bán</option></select></label>
+        <select name="is_active"><option value="">Tất cả</option><option value="true" th:selected="${query['is_active'] == 'true'}" th:text="${section == 'products' ? 'Đang bán' : 'Hoạt động'}"></option><option value="false" th:selected="${query['is_active'] == 'false'}" th:text="${section == 'products' ? 'Chưa mở bán / ngừng bán' : 'Đã khóa'}"></option></select></label>
       <label th:if="${section == 'products'}">Loại sản phẩm
         <select name="product_type"><option value="">Tất cả</option><option value="pet" th:selected="${query['product_type'] == 'pet'}">Thú cưng</option><option value="food" th:selected="${query['product_type'] == 'food'}">Thức ăn</option><option value="accessory" th:selected="${query['product_type'] == 'accessory'}">Phụ kiện</option></select></label>
       <label th:if="${section == 'products'}">Mã danh mục<input type="number" min="1" name="category_id" th:value="${query['category_id']}"></label>
@@ -48,7 +48,7 @@
   </form>
 
   <div class="admin-section-toolbar" th:if="${section == 'products'}">
-    <p>Tạo sản phẩm mới, sau đó mở trang chi tiết để cập nhật trạng thái bán.</p>
+    <p>Danh sách gồm cả sản phẩm đang bán và bản nháp. Chọn trạng thái để lọc sản phẩm.</p>
     <a class="button" th:href="@{/admin/products/new}">+ Tạo sản phẩm</a>
   </div>
   <div class="admin-section-toolbar" th:if="${section == 'health' and isAdmin}">

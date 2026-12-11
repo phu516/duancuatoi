@@ -27,13 +27,15 @@
           <h3>Bản ghi sức khỏe đầu tiên (không bắt buộc)</h3>
           <p class="admin-help-text">Có thể để trống và bổ sung sau. Nếu thêm lần khám đầu tiên, hãy nhập cả ngày khám và loại bản ghi.</p>
           <div th:replace="~{admin-pet-fields :: health(${draft}, false)}"></div>
+          <label>Hiển thị sau khi tạo<select name="publish"><option value="true" th:selected="${draft['publish'] != 'false'}">Mở bán ngay</option><option value="false" th:selected="${draft['publish'] == 'false'}">Lưu bản nháp</option></select></label>
+          <p class="admin-help-text">Mở bán ngay để khách hàng thấy thú cưng trong cửa hàng. Bản nháp chỉ hiển thị trong quản trị.</p>
         </fieldset>
-        <div class="admin-form-footer admin-field-wide"><p th:if="${product == null}">Nếu là thú cưng, hồ sơ sẽ được lưu cùng sản phẩm với tồn kho 1. Kiểm tra thông tin rồi mở bán khi sẵn sàng.</p><button class="button" type="submit" th:text="${product == null ? 'Tạo sản phẩm' : 'Lưu thay đổi'}"></button></div>
+        <div class="admin-form-footer admin-field-wide"><p th:if="${product == null}">Sản phẩm được mở bán ngay sau khi tạo. Với thú cưng, bạn có thể chọn lưu bản nháp nếu chưa muốn hiển thị.</p><button class="button" type="submit" th:text="${product == null ? 'Tạo sản phẩm' : 'Lưu thay đổi'}"></button></div>
       </form>
     </section>
   </div>
   <aside class="admin-detail-side">
-    <section class="admin-detail-card" th:if="${product == null}"><p class="admin-card-eyebrow">QUY TRÌNH</p><h2>Sau khi tạo</h2><ol class="admin-step-list"><li>Kiểm tra thông tin sản phẩm.</li><li>Nếu là thú cưng, điền hồ sơ ngay trong biểu mẫu.</li><li>Mở bán khi sản phẩm sẵn sàng.</li></ol></section>
+    <section class="admin-detail-card" th:if="${product == null}"><p class="admin-card-eyebrow">QUY TRÌNH</p><h2>Tạo và mở bán</h2><ol class="admin-step-list"><li>Điền thông tin sản phẩm.</li><li>Nếu là thú cưng, bổ sung hồ sơ và chọn trạng thái hiển thị.</li><li>Sản phẩm mở bán xuất hiện trong cửa hàng; bản nháp vẫn có trong danh sách quản trị.</li></ol></section>
     <th:block th:if="${product != null}">
       <section class="admin-detail-card admin-action-card"><p class="admin-card-eyebrow">HIỂN THỊ CỬA HÀNG</p><h2>Trạng thái bán</h2><p class="admin-action-current" th:text="${product.isActive ? 'Khách hàng đang thấy sản phẩm này.' : 'Sản phẩm hiện không xuất hiện trong cửa hàng.'}"></p><form th:action="@{/admin/products/{id}/status(id=${product.id})}" method="post"><input type="hidden" name="active" th:value="${!product.isActive}"><button class="button admin-full-button" type="submit" th:text="${product.isActive ? 'Ngừng bán' : 'Mở bán sản phẩm'}"></button></form></section>
       <section class="admin-detail-card" th:if="${product.productType.toString() == 'pet' and product.pet == null}"><p class="admin-card-eyebrow">BƯỚC TIẾP THEO</p><h2>Tạo hồ sơ pet</h2><p>Cần hồ sơ riêng cho thú cưng trước khi mở bán.</p><a class="admin-link-button" th:href="@{/admin/products/{id}/pet/new(id=${product.id})}">Tạo hồ sơ cho thú cưng này ↗</a></section>

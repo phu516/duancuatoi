@@ -24,9 +24,17 @@ public class ProductService {
         this.products=products; this.categories=categories; this.pets=pets; this.history=history; this.current=current;
     }
     public PageResponse<ProductSummaryResponse> list(MultiValueMap<String,String> params) {
+        return list(params,false);
+    }
+    public PageResponse<ProductSummaryResponse> listAdmin(MultiValueMap<String,String> params) {
+        current.admin();
+        return list(params,true);
+    }
+    private PageResponse<ProductSummaryResponse> list(MultiValueMap<String,String> params,boolean adminView) {
         var q=new QueryParameters(params,"category_id","product_type","keyword","min_price","max_price","sort","is_active");
         if(q.has("is_active") && !current.staff()) throw ApiException.forbidden();
-        Boolean requestedActive=q.bool("is_active"); boolean active=requestedActive==null || requestedActive;
+        Boolean requestedActive=q.bool("is_active");
+        Boolean active=requestedActive==null && !adminView?Boolean.TRUE:requestedActive;
         Long category=q.id("category_id"); ProductType type=q.enumeration("product_type",ProductType.class);
         String keyword=q.keyword(); BigDecimal min=q.money("min_price"), max=q.money("max_price");
         if(min!=null && max!=null && min.compareTo(max)>0) throw ApiException.invalid("min_price phải <= max_price");
@@ -38,7 +46,8 @@ public class ProductService {
             default -> throw ApiException.invalid("sort không hợp lệ");
         };
         Specification<Product> spec=(root,query,cb) -> {
-            var predicates=new ArrayList<Predicate>(); predicates.add(cb.equal(root.get("active"),active));
+            var predicates=new ArrayList<Predicate>();
+            if(active!=null) predicates.add(cb.equal(root.get("active"),active));
             if(category!=null) predicates.add(cb.equal(root.get("categoryId"),category));
             if(type!=null) predicates.add(cb.equal(root.get("productType"),type));
             if(keyword!=null) predicates.add(cb.like(cb.lower(root.get("name")),QueryParameters.contains(keyword),'!'));

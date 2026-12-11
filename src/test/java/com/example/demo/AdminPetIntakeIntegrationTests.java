@@ -60,7 +60,7 @@ class AdminPetIntakeIntegrationTests {
         String name="Rollback "+UUID.randomUUID();
         long before=db.count("SELECT COUNT(*) FROM inventory_movements");
         var invalid=new HealthRecordCreateRequest(LocalDate.now(ZoneOffset.UTC).plusDays(2),"Khám",null,null);
-        assertThrows(ApiException.class,()->intake.save("new",null,null,product(name),pet(),invalid));
+        assertThrows(ApiException.class,()->intake.createProduct(product(name),pet(),invalid,true));
         assertEquals(0,db.count("SELECT COUNT(*) FROM products WHERE name=?",name));
         assertEquals(before,db.count("SELECT COUNT(*) FROM inventory_movements"));
     }
@@ -77,6 +77,7 @@ class AdminPetIntakeIntegrationTests {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(p,null,p.getAuthorities()));
         assertThrows(ApiException.class,()->intake.choices());
         assertThrows(ApiException.class,()->intake.save("new",null,null,product("Forbidden"),pet(),null));
+        assertThrows(ApiException.class,()->products.listAdmin(new org.springframework.util.LinkedMultiValueMap<>()));
     }
     HttpClient loginClient() throws Exception {
         var client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
@@ -119,11 +120,44 @@ class AdminPetIntakeIntegrationTests {
         var result=post(client,"categoryId=1&productType=pet&name="+name+"&price=1500000&stockQuantity=0&breed=Tabby&recordDate="+LocalDate.now(ZoneOffset.UTC)+"&recordType=Checkup");
         assertEquals(302,result.statusCode(),result.body());
         var row=db.one("SELECT p.id,p.stock_quantity,p.is_active,t.id AS pet_id FROM products p JOIN pets t ON t.product_id=p.id WHERE p.name=?",name);
-        assertEquals(1,((Number)row.get("stock_quantity")).intValue());assertEquals(false,row.get("is_active"));
+        assertEquals(1,((Number)row.get("stock_quantity")).intValue());assertEquals(true,row.get("is_active"));
         assertEquals(1,db.count("SELECT COUNT(*) FROM pet_health_records WHERE pet_id=?",row.get("pet_id")));
         assertEquals("/admin/products/"+row.get("id"),redirectPath(result));
         var detail=get(client,redirectPath(result));assertEquals(200,detail.statusCode(),detail.body());
         assertTrue(detail.body().contains("Xem hồ sơ pet"));
+        var visitor=HttpClient.newHttpClient();
+        assertTrue(get(visitor,"/").body().contains(name));
+        assertTrue(get(visitor,"/products?keyword="+name).body().contains("/products/"+row.get("id")));
+    }
+    @Test void draftRemainsVisibleInAdminAllAndOnlyMatchesInactiveFilter() throws Exception {
+        var client=loginClient();String name="Visibility"+UUID.randomUUID();
+        var result=post(client,"categoryId=1&productType=pet&name="+name+"&price=1500000&breed=Tabby&publish=false");
+        assertEquals(302,result.statusCode(),result.body());
+        var row=db.one("SELECT id,is_active FROM products WHERE name=?",name);
+        assertEquals(false,row.get("is_active"));
+        String link="/admin/products/"+row.get("id");
+        var all=get(client,"/admin/products?keyword="+name);
+        assertEquals(200,all.statusCode(),all.body());assertTrue(all.body().contains(link));
+        assertTrue(get(client,"/admin/products?keyword="+name+"&is_active=false").body().contains(link));
+        assertFalse(get(client,"/admin/products?keyword="+name+"&is_active=true").body().contains(link));
+        var q=new org.springframework.util.LinkedMultiValueMap<String,String>();q.set("keyword",name);
+        assertEquals(0,products.list(q).pagination().totalElements());
+        assertEquals(1,products.listAdmin(q).pagination().totalElements());
+        var visitor=HttpClient.newHttpClient();
+        assertFalse(get(visitor,"/").body().contains(name));
+        assertFalse(get(visitor,"/products?keyword="+name).body().contains("/products/"+row.get("id")));
+        assertEquals(404,get(visitor,"/products/"+row.get("id")).statusCode());
+    }
+    @Test void adminAllIncludesPublishedAndDraftProductsWithCorrectPagination() throws Exception {
+        String prefix="Both"+UUID.randomUUID();
+        intake.createProduct(product(prefix+"Published"),pet(),null,true);
+        intake.createProduct(product(prefix+"Draft"),pet(),null,false);
+        var q=new org.springframework.util.LinkedMultiValueMap<String,String>();q.set("keyword",prefix);q.set("size","1");
+        var all=products.listAdmin(q);
+        assertEquals(2,all.pagination().totalElements());assertEquals(2,all.pagination().totalPages());
+        assertEquals(1,all.data().size());
+        q.set("is_active","true");assertEquals(1,products.listAdmin(q).pagination().totalElements());
+        q.set("is_active","false");assertEquals(1,products.listAdmin(q).pagination().totalElements());
     }
     @Test void invalidHealthRollsBackAndRetainsProductAndPetFields() throws Exception {
         var client=loginClient();String name="FailedWebPet"+UUID.randomUUID();

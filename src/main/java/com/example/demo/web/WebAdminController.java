@@ -68,7 +68,7 @@ public class WebAdminController {
             case "inventory" -> inventory.list(q);
             case "users" -> users.list(q);
             case "categories" -> categories.list(q);
-            case "products" -> products.list(q);
+            case "products" -> products.listAdmin(q);
             case "pets" -> pets.list(q);
             case "health" -> pets.healthList(null,q);
             case "suppliers" -> suppliers.list(q);
@@ -218,9 +218,13 @@ public class WebAdminController {
             var request=new ProductCreateRequest(number(f.get("categoryId")),ProductType.valueOf(f.get("productType")),f.get("name"),f.get("description"),
                 money(f.get("price")),"pet".equals(f.get("productType"))?1:integer(f.get("stockQuantity")),optional(f.get("imageUrl")));
             if(request.productType()==ProductType.pet) {
-                long petId=intake.save("new",null,null,request,PetIntakeForms.pet(f),PetIntakeForms.health(f,false));
-                long productId=((Number)pets.detail(petId).get("product_id")).longValue();
-                return done(flash,"/admin/products/"+productId,"Đã tạo sản phẩm và hồ sơ thú cưng. Kiểm tra thông tin trước khi mở bán.");
+                String visibility=f.getOrDefault("publish","true");
+                if(!Set.of("true","false").contains(visibility)) throw ApiException.invalid("Trạng thái hiển thị không hợp lệ");
+                boolean publish=Boolean.parseBoolean(visibility);
+                long productId=intake.createProduct(request,PetIntakeForms.pet(f),PetIntakeForms.health(f,false),publish);
+                return done(flash,"/admin/products/"+productId,publish
+                    ?"Đã tạo sản phẩm và hồ sơ thú cưng. Sản phẩm đã hiển thị trong cửa hàng."
+                    :"Đã lưu sản phẩm và hồ sơ thú cưng dưới dạng bản nháp. Mở bán để khách hàng nhìn thấy.");
             }
             return done(flash,"/admin/products/"+products.create(request).id(),"Đã tạo sản phẩm.");
         } catch(ApiException | IllegalArgumentException e) {

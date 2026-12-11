@@ -27,6 +27,13 @@ public class AdminPetIntakeService {
             "supplierChoices",db.rows("SELECT id,name FROM suppliers ORDER BY name,id"));
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public long createProduct(ProductCreateRequest product,PetCreateRequest pet,HealthRecordCreateRequest health,boolean publish) {
+        save("new",null,null,product,pet,health);
+        long productId=pet.getProductId();
+        if(publish) products.status(productId,new ActiveStatusRequest(true));
+        return productId;
+    }
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public long save(String mode,Long petId,Long productId,ProductCreateRequest product,PetCreateRequest pet,HealthRecordCreateRequest health) {
         access.admin(); access.lockUser();
         ShopRules.choice(mode,"Cách tạo hồ sơ","existing","new","product");
