@@ -61,7 +61,7 @@ public class ProductService {
         categories.lockById(InputRules.id(r.categoryId())).orElseThrow(ApiException::missing);
         int stock=r.stockQuantity()==null?0:r.stockQuantity();
         if(r.productType()==ProductType.pet && (r.stockQuantity()==null || stock!=1))
-            throw ApiException.invalid("Sản phẩm pet bắt buộc stock_quantity=1");
+            throw ApiException.invalid("Mỗi hồ sơ thú cưng tương ứng một con. Tồn ban đầu phải bằng 1.");
         Product p=new Product(); p.setCategoryId(r.categoryId()); p.setProductType(r.productType());
         p.setName(InputRules.text(r.name(),150,"name")); p.setDescription(InputRules.optionalText(r.description(),10000,"description"));
         p.setPrice(InputRules.price(r.price())); p.setStockQuantity(stock); p.setImageUrl(InputRules.imageUrl(r.imageUrl()));

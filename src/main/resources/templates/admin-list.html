@@ -51,6 +51,10 @@
     <p>Tạo sản phẩm mới, sau đó mở trang chi tiết để cập nhật trạng thái bán.</p>
     <a class="button" th:href="@{/admin/products/new}">+ Tạo sản phẩm</a>
   </div>
+  <div class="admin-section-toolbar" th:if="${section == 'health' and isAdmin}">
+    <p>Thêm lần khám cho thú cưng đã có hoặc tạo hồ sơ cho thú cưng mới.</p>
+    <a class="button" th:href="@{/admin/health/new}">+ Thêm hồ sơ</a>
+  </div>
   <div class="admin-user-guidance" th:if="${section == 'users'}">
     <span class="admin-user-guidance-icon" aria-hidden="true">i</span>
     <p>Hệ thống dùng một tài khoản quản trị. Bạn có thể phân quyền <strong>nhân viên</strong> hoặc <strong>khách hàng</strong> và khóa tài khoản khi cần.</p>
@@ -61,10 +65,8 @@
   <details class="admin-create-card" th:if="${section == 'suppliers'}"><summary>+ Thêm nhà cung cấp</summary>
     <form th:action="@{/admin/suppliers/create}" method="post" class="admin-form-grid"><label>Tên<input name="name" required></label><label>Liên hệ<input name="contactInfo"></label><label>Địa chỉ<input name="address"></label><button class="button" type="submit">Tạo nhà cung cấp</button></form>
   </details>
-  <details class="admin-create-card" th:if="${section == 'pets'}"><summary>+ Tạo hồ sơ pet</summary>
-    <p>Tạo sản phẩm loại thú cưng với tồn 1 trước. Sau khi hoàn tất hồ sơ, mở bán sản phẩm ở trang chi tiết.</p>
-    <form th:action="@{/admin/pets/create}" method="post" class="admin-form-grid"><label>Mã sản phẩm pet<input name="productId" type="number" min="1" required></label><label>Mã nhà cung cấp<input name="supplierId" type="number" min="1"></label><label>Giống<input name="breed"></label><label>Tuổi<input name="age"></label><label>Giới tính<select name="gender"><option value="">Chưa rõ</option><option value="male">Đực</option><option value="female">Cái</option></select></label><label>Màu<input name="color"></label><label>Cân nặng (kg)<input name="weight" type="number" min="0.01" step="0.01"></label><label>Tiêm phòng<input name="vaccinationStatus"></label><label class="admin-checkbox"><input name="isNeutered" type="checkbox"> Đã triệt sản</label><button class="button" type="submit">Tạo hồ sơ</button></form>
-  </details>
+  <div class="admin-section-toolbar" th:if="${section == 'pets' and isAdmin}"><p>Tạo hồ sơ cho thú cưng mới hoặc liên kết với sản phẩm đã tạo.</p><a class="button" th:href="@{/admin/health/new(mode='new')}">+ Thêm thú cưng mới</a><a class="admin-link-button" th:href="@{/admin/health/new(mode='product')}">Bổ sung hồ sơ cho sản phẩm</a></div>
+
 
   <section class="admin-results" aria-label="Kết quả">
     <div class="admin-results-heading"><div><h2>Danh sách <span th:text="${sectionTitle.toLowerCase()}"></span></h2><p th:text="${pagination.totalElements} + ' kết quả phù hợp'"></p></div></div>

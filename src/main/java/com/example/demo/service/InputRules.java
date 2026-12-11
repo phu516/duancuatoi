@@ -35,6 +35,7 @@ public final class InputRules {
     public static String imageUrl(String value) {
         if(value==null) return null;
         String result = text(value,1000,"image_url");
+        if(result.startsWith("/images/") && !result.contains("..") && result.matches("^/images/[A-Za-z0-9/_\\-.]+$")) return result;
         try {
             URI uri = URI.create(result);
             if(!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) || uri.getHost()==null)

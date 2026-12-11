@@ -200,16 +200,22 @@ public class WebAdminController {
         adminOnly(); try { suppliers.delete(id); return done(flash,"/admin/suppliers","Đã xóa nhà cung cấp."); }
         catch(ApiException e) { return fail(flash,"/admin/suppliers",e); }
     }
-    @GetMapping("/products/new") public String newProduct(Model model) { adminOnly(); model.addAttribute("product",null); model.addAttribute("categories",categories.list(params(Map.of("size","100"),"size")).data()); return "admin-product"; }
+    @GetMapping("/products/new") public String newProduct(Model model) { adminOnly(); model.addAttribute("draft",Map.of()); model.addAttribute("product",null); model.addAttribute("categories",categories.list(params(Map.of("size","100"),"size")).data()); return "admin-product"; }
     @GetMapping("/products/{id}") public String product(@PathVariable long id,Model model) {
         adminOnly(); model.addAttribute("product",products.detail(id)); model.addAttribute("categories",categories.list(params(Map.of("size","100"),"size")).data()); return "admin-product";
     }
-    @PostMapping("/products/create") public String createProduct(@RequestParam Map<String,String> f,RedirectAttributes flash) {
+    @PostMapping("/products/create") public String createProduct(@RequestParam Map<String,String> f,RedirectAttributes flash,Model model) {
         adminOnly(); try {
             var p=products.create(new ProductCreateRequest(number(f.get("categoryId")),ProductType.valueOf(f.get("productType")),f.get("name"),f.get("description"),
-                money(f.get("price")),integer(f.get("stockQuantity")),optional(f.get("imageUrl"))));
+                money(f.get("price")),"pet".equals(f.get("productType"))?1:integer(f.get("stockQuantity")),optional(f.get("imageUrl"))));
             return done(flash,"/admin/products/"+p.id(),"Đã tạo sản phẩm.");
-        } catch(ApiException | IllegalArgumentException e) { return fail(flash,"/admin/products",e instanceof ApiException a?a:ApiException.invalid("Thông tin sản phẩm không hợp lệ")); }
+        } catch(ApiException | IllegalArgumentException e) {
+            if(e instanceof ApiException a && (a.getStatus()==401 || a.getStatus()==403)) throw a;
+            model.addAttribute("errorMessage",e instanceof ApiException a?a.getMessage():"Thông tin sản phẩm không hợp lệ");
+            model.addAttribute("product",null); model.addAttribute("draft",f);
+            model.addAttribute("categories",categories.list(params(Map.of("size","100"),"size")).data());
+            return "admin-product";
+        }
     }
     @PostMapping("/products/{id}/update") public String updateProduct(@PathVariable long id,@RequestParam Map<String,String> f,RedirectAttributes flash) {
         adminOnly(); String path="/admin/products/"+id;

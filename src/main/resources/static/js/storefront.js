@@ -1,4 +1,19 @@
 'use strict';
+document.querySelectorAll('[data-product-type]').forEach(type => {
+  const stock = type.form.querySelector('[data-product-stock]');
+  if (!stock) return;
+  let regularStock = type.value === 'pet' ? '0' : stock.value;
+  const sync = () => {
+    const pet = type.value === 'pet';
+    stock.readOnly = pet;
+    stock.min = pet ? '1' : '0';
+    stock.max = pet ? '1' : '1000000';
+    stock.value = pet ? '1' : regularStock;
+  };
+  stock.addEventListener('input', () => { if (!stock.readOnly) regularStock = stock.value; });
+  type.addEventListener('change', sync);
+  sync();
+});
 document.querySelectorAll('.fallback-image').forEach(image => {
   const fallback = () => { if (!image.src.endsWith('/images/placeholder.svg')) image.src = '/images/placeholder.svg'; };
   image.addEventListener('error', fallback);
