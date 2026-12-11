@@ -6,53 +6,28 @@
 <main id="main" class="container page admin-page admin-detail-page">
   <nav th:replace="~{fragments :: adminNav}"></nav>
   <a class="admin-back" th:href="@{/admin/health}">← Hồ sơ sức khỏe</a>
-  <div class="admin-detail-heading"><div><p class="admin-kicker">CHĂM SÓC THÚ CƯNG</p><h1>Thêm hồ sơ</h1><p class="admin-lead">Chọn thú cưng đã có hoặc tạo hồ sơ cho một bạn nhỏ mới.</p></div></div>
+  <div class="admin-detail-heading"><div><p class="admin-kicker">CHĂM SÓC THÚ CƯNG</p><h1>Thêm hồ sơ</h1><p class="admin-lead">Thêm thông tin chăm sóc cho thú cưng đã có trong cửa hàng.</p></div></div>
   <div th:replace="~{fragments :: alerts}"></div>
-  <nav class="intake-modes" aria-label="Cách thêm hồ sơ">
-    <a th:href="@{/admin/health/new(mode='existing')}" th:classappend="${mode == 'existing' ? 'active' : ''}" th:attr="aria-current=${mode == 'existing' ? 'page' : null}"><strong>Thú cưng đã có</strong><span>Thêm lần khám hoặc chăm sóc</span></a>
-    <a th:href="@{/admin/health/new(mode='new')}" th:classappend="${mode == 'new' ? 'active' : ''}" th:attr="aria-current=${mode == 'new' ? 'page' : null}"><strong>Thú cưng mới</strong><span>Tạo sản phẩm và hồ sơ cùng lúc</span></a>
-    <a th:href="@{/admin/health/new(mode='product')}" th:classappend="${mode == 'product' ? 'active' : ''}" th:attr="aria-current=${mode == 'product' ? 'page' : null}"><strong>Sản phẩm đã tạo</strong><span>Bổ sung hồ sơ trước khi mở bán</span></a>
-  </nav>
+
   <form th:action="@{/admin/health/create}" method="post" class="intake-form">
     <input type="hidden" name="mode" th:value="${mode}">
     <section class="admin-detail-card">
       <div class="admin-card-heading"><h2 th:text="${mode == 'existing' ? 'Chọn thú cưng' : 'Thông tin thú cưng'}"></h2></div>
       <div class="admin-form-grid admin-form-two">
         <label th:if="${mode == 'existing'}" class="admin-field-wide">Thú cưng<select name="petId" required><option value="">Chọn thú cưng</option><option th:each="p : ${petChoices}" th:value="${p.id}" th:selected="${values['petId'] == p.id.toString()}" th:text="${p.name + ' · #' + p.id}"></option></select></label>
-        <p class="admin-help-text admin-field-wide" th:if="${mode == 'existing' and #lists.isEmpty(petChoices)}">Chưa có thú cưng. Hãy chọn “Thú cưng mới” để tạo hồ sơ.</p>
-        <th:block th:if="${mode == 'new'}">
-          <label class="admin-field-wide">Tên thú cưng<input name="name" th:value="${values['name']}" maxlength="150" required placeholder="Ví dụ: Mèo Mướp Mít"></label>
-          <label>Danh mục<select name="categoryId" required><option value="">Chọn danh mục</option><option th:each="c : ${categories}" th:value="${c.id}" th:selected="${values['categoryId'] == c.id.toString()}" th:text="${c.name}"></option></select></label>
-          <label>Giá bán (₫)<input name="price" th:value="${values['price']}" type="number" min="0.01" max="9999999999.99" step="0.01" required></label>
-          <label class="admin-field-wide">Đường dẫn ảnh<input name="imageUrl" th:value="${values['imageUrl']}" maxlength="1000" placeholder="https://... hoặc /images/products/..."></label>
-          <label class="admin-field-wide">Mô tả<textarea name="description" maxlength="10000" rows="3" th:text="${values['description']}"></textarea></label>
-          <p class="admin-help-text admin-field-wide">Mỗi hồ sơ tương ứng một thú cưng. Tồn kho được đặt là 1; bạn có thể mở bán sau khi hoàn tất hồ sơ.</p>
-        </th:block>
+        <p class="admin-help-text admin-field-wide" th:if="${mode == 'existing' and #lists.isEmpty(petChoices)}">Chưa có thú cưng. Hãy tạo sản phẩm loại Thú cưng để có hồ sơ trước.</p>
+
         <label th:if="${mode == 'product'}" class="admin-field-wide">Sản phẩm thú cưng chưa có hồ sơ<select name="productId" required><option value="">Chọn sản phẩm</option><option th:each="p : ${draftChoices}" th:value="${p.id}" th:selected="${values['productId'] == p.id.toString()}" th:text="${p.name + ' · #' + p.id}"></option></select></label>
-        <p class="admin-help-text admin-field-wide" th:if="${mode == 'product' and #lists.isEmpty(draftChoices)}">Chưa có sản phẩm thú cưng chưa mở bán với tồn kho 1. Bạn có thể chọn “Thú cưng mới” để tạo đầy đủ thông tin.</p>
-        <th:block th:if="${mode != 'existing'}">
-          <label>Giống<input name="breed" th:value="${values['breed']}" maxlength="100"></label>
-          <label>Tuổi<input name="age" th:value="${values['age']}" maxlength="50" placeholder="Ví dụ: 3 tháng"></label>
-          <label>Giới tính<select name="gender"><option value="">Chưa rõ</option><option value="male" th:selected="${values['gender'] == 'male'}">Đực</option><option value="female" th:selected="${values['gender'] == 'female'}">Cái</option></select></label>
-          <label>Màu lông<input name="color" th:value="${values['color']}" maxlength="50"></label>
-          <label>Cân nặng (kg)<input name="weight" th:value="${values['weight']}" type="number" min="0.01" max="9999.99" step="0.01"></label>
-          <label>Nhà cung cấp<select name="supplierId"><option value="">Chưa chọn</option><option th:each="s : ${supplierChoices}" th:value="${s.id}" th:selected="${values['supplierId'] == s.id.toString()}" th:text="${s.name}"></option></select></label>
-          <label class="admin-field-wide">Tình trạng tiêm phòng<input name="vaccinationStatus" th:value="${values['vaccinationStatus']}" maxlength="255"></label>
-          <label class="admin-checkbox admin-field-wide"><input name="isNeutered" type="checkbox" th:checked="${values.containsKey('isNeutered')}"> Đã triệt sản</label>
-        </th:block>
+        <p class="admin-help-text admin-field-wide" th:if="${mode == 'product' and #lists.isEmpty(draftChoices)}">Chưa có sản phẩm thú cưng chưa mở bán với tồn kho 1. Hãy vào mục Sản phẩm để tạo thú cưng mới cùng hồ sơ.</p>
+        <th:block th:if="${mode == 'product'}"><th:block th:replace="~{admin-pet-fields :: profile(${values})}"></th:block></th:block>
       </div>
     </section>
     <section class="admin-detail-card">
       <div class="admin-card-heading"><h2 th:text="${mode == 'existing' ? 'Bản ghi sức khỏe mới' : 'Bản ghi sức khỏe đầu tiên (không bắt buộc)'}"></h2></div>
       <p class="admin-help-text" th:if="${mode != 'existing'}">Có thể để trống và bổ sung sau. Nếu thêm lần khám đầu tiên, hãy nhập cả ngày khám và loại bản ghi.</p>
-      <div class="admin-form-grid admin-form-two">
-        <label>Ngày khám<input name="recordDate" type="date" th:max="${today}" th:value="${values['recordDate']}" th:required="${mode == 'existing'}"></label>
-        <label>Loại bản ghi<input name="recordType" maxlength="100" list="health-record-types" th:value="${values['recordType']}" th:required="${mode == 'existing'}" placeholder="Chọn hoặc nhập loại khám"><datalist id="health-record-types"><option value="Khám tổng quát"></option><option value="Tiêm phòng"></option><option value="Điều trị"></option><option value="Tẩy giun"></option></datalist></label>
-        <label class="admin-field-wide">Nội dung<textarea name="healthDescription" rows="3" maxlength="10000" th:text="${values['healthDescription']}"></textarea></label>
-        <label>Bác sĩ<input name="vetName" maxlength="100" th:value="${values['vetName']}"></label>
-      </div>
+      <div th:replace="~{admin-pet-fields :: health(${values}, ${mode == 'existing'})}"></div>
     </section>
-    <div class="admin-section-toolbar"><a class="admin-link-button" th:href="@{/admin/health}">Hủy</a><button class="button" type="submit" th:text="${mode == 'existing' ? 'Thêm bản ghi sức khỏe' : 'Tạo hồ sơ thú cưng'}"></button></div>
+    <div class="admin-section-toolbar"><a class="admin-link-button" th:href="@{/admin/health}">Hủy</a><button class="button" type="submit" th:text="${mode == 'existing' ? 'Thêm bản ghi sức khỏe' : 'Bổ sung hồ sơ cho sản phẩm'}"></button></div>
   </form>
 </main>
 <footer th:replace="~{fragments :: footer}"></footer>

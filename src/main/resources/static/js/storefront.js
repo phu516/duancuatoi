@@ -9,6 +9,10 @@ document.querySelectorAll('[data-product-type]').forEach(type => {
     stock.min = pet ? '1' : '0';
     stock.max = pet ? '1' : '1000000';
     stock.value = pet ? '1' : regularStock;
+    type.form.querySelectorAll('[data-pet-fields]').forEach(fields => {
+      fields.hidden = !pet;
+      fields.disabled = !pet;
+    });
   };
   stock.addEventListener('input', () => { if (!stock.readOnly) regularStock = stock.value; });
   type.addEventListener('change', sync);

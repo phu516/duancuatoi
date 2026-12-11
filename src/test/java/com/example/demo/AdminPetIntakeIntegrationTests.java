@@ -78,24 +78,69 @@ class AdminPetIntakeIntegrationTests {
         assertThrows(ApiException.class,()->intake.choices());
         assertThrows(ApiException.class,()->intake.save("new",null,null,product("Forbidden"),pet(),null));
     }
-    @Test void rendersAllModesAndRetainsInvalidProductInput() throws Exception {
+    HttpClient loginClient() throws Exception {
         var client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
-        String base="http://localhost:"+port;
-        var csrfResponse=client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/auth/csrf-token")).build(),HttpResponse.BodyHandlers.ofString());
-        String token=json.readTree(csrfResponse.body()).get("csrf_token").asText();
-        var login=client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/auth/login")).header("Content-Type","application/json").header("X-CSRF-TOKEN",token)
+        var csrf=client.send(HttpRequest.newBuilder(URI.create(base()+"/api/v1/auth/csrf-token")).build(),HttpResponse.BodyHandlers.ofString());
+        String token=json.readTree(csrf.body()).get("csrf_token").asText();
+        var login=client.send(HttpRequest.newBuilder(URI.create(base()+"/api/v1/auth/login")).header("Content-Type","application/json").header("X-CSRF-TOKEN",token)
             .POST(HttpRequest.BodyPublishers.ofString("{\"email\":\"intake-admin@example.test\",\"password\":\"IntakeTest123!\"}")).build(),HttpResponse.BodyHandlers.ofString());
-        assertEquals(200,login.statusCode());
-        for(String mode:List.of("existing","new","product")){
-            var page=client.send(HttpRequest.newBuilder(URI.create(base+"/admin/health/new?mode="+mode)).build(),HttpResponse.BodyHandlers.ofString());
-            assertEquals(200,page.statusCode(),page.body());assertTrue(page.body().contains("name=\"mode\" value=\""+mode+"\""));
+        assertEquals(200,login.statusCode());return client;
+    }
+    String base(){return "http://localhost:"+port;}
+    HttpResponse<String> get(HttpClient client,String path) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(base()+path)).build(),HttpResponse.BodyHandlers.ofString());
+    }
+    HttpResponse<String> post(HttpClient client,String body) throws Exception {
+        String token=json.readTree(get(client,"/api/v1/auth/csrf-token").body()).get("csrf_token").asText();
+        return client.send(HttpRequest.newBuilder(URI.create(base()+"/admin/products/create")).header("X-CSRF-TOKEN",token).header("Content-Type","application/x-www-form-urlencoded")
+            .POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
+    }
+    String redirectPath(HttpResponse<String> response) {
+        var uri=URI.create(response.headers().firstValue("Location").orElseThrow());
+        return uri.getRawPath()+(uri.getRawQuery()==null?"":"?"+uri.getRawQuery());
+    }
+    @Test void redirectsOldCreationLinksAndRemovesDuplicatePetToolbar() throws Exception {
+        var client=loginClient();
+        var old=get(client,"/admin/health/new?mode=new");
+        assertEquals(302,old.statusCode());assertEquals("/admin/products/new?productType=pet",redirectPath(old));
+        var health=get(client,"/admin/health/new");assertEquals(200,health.statusCode(),health.body());
+        assertFalse(health.body().contains("Tạo sản phẩm và hồ sơ cùng lúc"));
+        var pets=get(client,"/admin/pets");assertEquals(200,pets.statusCode(),pets.body());
+        assertFalse(pets.body().contains("+ Thêm thú cưng mới"));assertFalse(pets.body().contains("Bổ sung hồ sơ cho sản phẩm"));
+        long draft=products.create(product("Legacy "+UUID.randomUUID())).id();
+        var legacy=get(client,"/admin/health/new?mode=product&productId="+draft);
+        assertEquals(302,legacy.statusCode());assertEquals("/admin/products/"+draft+"/pet/new",redirectPath(legacy));
+        assertEquals(200,get(client,"/admin/products/"+draft+"/pet/new").statusCode());
+    }
+    @Test void productFormCreatesPetAndHealthAndShowsLinkedProfile() throws Exception {
+        var client=loginClient();String name="WebPet"+UUID.randomUUID();
+        var form=get(client,"/admin/products/new?productType=pet");assertEquals(200,form.statusCode(),form.body());
+        assertTrue(form.body().contains("Hồ sơ thú cưng"));assertTrue(form.body().contains("name=\"breed\""));assertTrue(form.body().contains("name=\"recordDate\""));
+        var result=post(client,"categoryId=1&productType=pet&name="+name+"&price=1500000&stockQuantity=0&breed=Tabby&recordDate="+LocalDate.now(ZoneOffset.UTC)+"&recordType=Checkup");
+        assertEquals(302,result.statusCode(),result.body());
+        var row=db.one("SELECT p.id,p.stock_quantity,p.is_active,t.id AS pet_id FROM products p JOIN pets t ON t.product_id=p.id WHERE p.name=?",name);
+        assertEquals(1,((Number)row.get("stock_quantity")).intValue());assertEquals(false,row.get("is_active"));
+        assertEquals(1,db.count("SELECT COUNT(*) FROM pet_health_records WHERE pet_id=?",row.get("pet_id")));
+        assertEquals("/admin/products/"+row.get("id"),redirectPath(result));
+        var detail=get(client,redirectPath(result));assertEquals(200,detail.statusCode(),detail.body());
+        assertTrue(detail.body().contains("Xem hồ sơ pet"));
+    }
+    @Test void invalidHealthRollsBackAndRetainsProductAndPetFields() throws Exception {
+        var client=loginClient();String name="FailedWebPet"+UUID.randomUUID();
+        var result=post(client,"categoryId=1&productType=pet&name="+name+"&price=1500000&stockQuantity=0&breed=RetainedBreed&healthDescription=RetainedHealth&recordType=Checkup&recordDate="+LocalDate.now(ZoneOffset.UTC).plusDays(2));
+        assertEquals(200,result.statusCode(),result.body());assertTrue(result.body().contains(name));
+        assertTrue(result.body().contains("RetainedBreed"));assertTrue(result.body().contains("RetainedHealth"));
+        assertEquals(0,db.count("SELECT COUNT(*) FROM products WHERE name=?",name));
+    }
+    @Test void createsRegularProductsWithoutPetEvenIfStalePetFieldsAreSubmitted() throws Exception {
+        var client=loginClient();
+        for(String type:List.of("food","accessory")) {
+            String name=type+UUID.randomUUID();
+            var result=post(client,"categoryId=1&productType="+type+"&name="+name+"&price=100000&stockQuantity=12&breed=Ignored&recordDate=not-a-date");
+            assertEquals(302,result.statusCode(),result.body());
+            var row=db.one("SELECT id,stock_quantity,is_active FROM products WHERE name=?",name);
+            assertEquals(12,((Number)row.get("stock_quantity")).intValue());assertEquals(true,row.get("is_active"));
+            assertEquals(0,db.count("SELECT COUNT(*) FROM pets WHERE product_id=?",row.get("id")));
         }
-        var editor=client.send(HttpRequest.newBuilder(URI.create(base+"/admin/products/new")).build(),HttpResponse.BodyHandlers.ofString());
-        assertEquals(200,editor.statusCode(),editor.body());assertTrue(editor.body().contains("data-product-stock"));
-        var refreshed=client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/auth/csrf-token")).build(),HttpResponse.BodyHandlers.ofString());
-        token=json.readTree(refreshed.body()).get("csrf_token").asText();
-        var result=client.send(HttpRequest.newBuilder(URI.create(base+"/admin/products/create")).header("X-CSRF-TOKEN",token).header("Content-Type","application/x-www-form-urlencoded")
-            .POST(HttpRequest.BodyPublishers.ofString("categoryId=1&productType=pet&name=RetainedPet&price=-1&stockQuantity=0")).build(),HttpResponse.BodyHandlers.ofString());
-        assertEquals(200,result.statusCode(),result.body());assertTrue(result.body().contains("RetainedPet"));assertTrue(result.body().contains("value=\"1\""));
     }
 }

@@ -52,7 +52,7 @@
     <a class="button" th:href="@{/admin/products/new}">+ Tạo sản phẩm</a>
   </div>
   <div class="admin-section-toolbar" th:if="${section == 'health' and isAdmin}">
-    <p>Thêm lần khám cho thú cưng đã có hoặc tạo hồ sơ cho thú cưng mới.</p>
+    <p>Thêm lần khám hoặc thông tin chăm sóc cho thú cưng đã có.</p>
     <a class="button" th:href="@{/admin/health/new}">+ Thêm hồ sơ</a>
   </div>
   <div class="admin-user-guidance" th:if="${section == 'users'}">
@@ -65,7 +65,7 @@
   <details class="admin-create-card" th:if="${section == 'suppliers'}"><summary>+ Thêm nhà cung cấp</summary>
     <form th:action="@{/admin/suppliers/create}" method="post" class="admin-form-grid"><label>Tên<input name="name" required></label><label>Liên hệ<input name="contactInfo"></label><label>Địa chỉ<input name="address"></label><button class="button" type="submit">Tạo nhà cung cấp</button></form>
   </details>
-  <div class="admin-section-toolbar" th:if="${section == 'pets' and isAdmin}"><p>Tạo hồ sơ cho thú cưng mới hoặc liên kết với sản phẩm đã tạo.</p><a class="button" th:href="@{/admin/health/new(mode='new')}">+ Thêm thú cưng mới</a><a class="admin-link-button" th:href="@{/admin/health/new(mode='product')}">Bổ sung hồ sơ cho sản phẩm</a></div>
+
 
 
   <section class="admin-results" aria-label="Kết quả">

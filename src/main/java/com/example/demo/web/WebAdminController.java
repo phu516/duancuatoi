@@ -21,10 +21,11 @@ public class WebAdminController {
     private final CurrentUser current; private final UserService users; private final CategoryService categories;
     private final ProductService products; private final PetService pets; private final SupplierService suppliers;
     private final OrderService orders; private final InventoryService inventory;
+    private final AdminPetIntakeService intake;
     public WebAdminController(CurrentUser current,UserService users,CategoryService categories,ProductService products,
-            PetService pets,SupplierService suppliers,OrderService orders,InventoryService inventory) {
+            PetService pets,SupplierService suppliers,OrderService orders,InventoryService inventory,AdminPetIntakeService intake) {
         this.current=current; this.users=users; this.categories=categories; this.products=products;
-        this.pets=pets; this.suppliers=suppliers; this.orders=orders; this.inventory=inventory;
+        this.pets=pets; this.suppliers=suppliers; this.orders=orders; this.inventory=inventory; this.intake=intake;
     }
     private boolean admin() { return current.require().role()==Role.admin; }
     private void staff() { if(!current.staff()) throw ApiException.forbidden(); }
@@ -200,21 +201,35 @@ public class WebAdminController {
         adminOnly(); try { suppliers.delete(id); return done(flash,"/admin/suppliers","Đã xóa nhà cung cấp."); }
         catch(ApiException e) { return fail(flash,"/admin/suppliers",e); }
     }
-    @GetMapping("/products/new") public String newProduct(Model model) { adminOnly(); model.addAttribute("draft",Map.of()); model.addAttribute("product",null); model.addAttribute("categories",categories.list(params(Map.of("size","100"),"size")).data()); return "admin-product"; }
+    private String productForm(Model model,Map<String,String> draft) {
+        model.addAttribute("draft",draft); model.addAttribute("product",null);
+        model.addAttribute("categories",categories.list(params(Map.of("size","100"),"size")).data());
+        model.addAllAttributes(intake.choices()); model.addAttribute("today",LocalDate.now(java.time.ZoneOffset.UTC));
+        return "admin-product";
+    }
+    @GetMapping("/products/new") public String newProduct(@RequestParam(defaultValue="food") String productType,Model model) {
+        adminOnly(); return productForm(model,Map.of("productType",Set.of("food","accessory","pet").contains(productType)?productType:"food"));
+    }
     @GetMapping("/products/{id}") public String product(@PathVariable long id,Model model) {
         adminOnly(); model.addAttribute("product",products.detail(id)); model.addAttribute("categories",categories.list(params(Map.of("size","100"),"size")).data()); return "admin-product";
     }
     @PostMapping("/products/create") public String createProduct(@RequestParam Map<String,String> f,RedirectAttributes flash,Model model) {
         adminOnly(); try {
-            var p=products.create(new ProductCreateRequest(number(f.get("categoryId")),ProductType.valueOf(f.get("productType")),f.get("name"),f.get("description"),
-                money(f.get("price")),"pet".equals(f.get("productType"))?1:integer(f.get("stockQuantity")),optional(f.get("imageUrl"))));
-            return done(flash,"/admin/products/"+p.id(),"Đã tạo sản phẩm.");
+            var request=new ProductCreateRequest(number(f.get("categoryId")),ProductType.valueOf(f.get("productType")),f.get("name"),f.get("description"),
+                money(f.get("price")),"pet".equals(f.get("productType"))?1:integer(f.get("stockQuantity")),optional(f.get("imageUrl")));
+            if(request.productType()==ProductType.pet) {
+                long petId=intake.save("new",null,null,request,PetIntakeForms.pet(f),PetIntakeForms.health(f,false));
+                long productId=((Number)pets.detail(petId).get("product_id")).longValue();
+                return done(flash,"/admin/products/"+productId,"Đã tạo sản phẩm và hồ sơ thú cưng. Kiểm tra thông tin trước khi mở bán.");
+            }
+            return done(flash,"/admin/products/"+products.create(request).id(),"Đã tạo sản phẩm.");
         } catch(ApiException | IllegalArgumentException e) {
             if(e instanceof ApiException a && (a.getStatus()==401 || a.getStatus()==403)) throw a;
             model.addAttribute("errorMessage",e instanceof ApiException a?a.getMessage():"Thông tin sản phẩm không hợp lệ");
-            model.addAttribute("product",null); model.addAttribute("draft",f);
-            model.addAttribute("categories",categories.list(params(Map.of("size","100"),"size")).data());
-            return "admin-product";
+            return productForm(model,f);
+        } catch(java.time.format.DateTimeParseException e) {
+            model.addAttribute("errorMessage","Ngày khám không hợp lệ. Vui lòng kiểm tra rồi thử lại.");
+            return productForm(model,f);
         }
     }
     @PostMapping("/products/{id}/update") public String updateProduct(@PathVariable long id,@RequestParam Map<String,String> f,RedirectAttributes flash) {
